@@ -1,0 +1,50 @@
+<!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>
+body{margin:0;font-family:sans-serif;padding:52px 0 60px;color:#111}
+header,nav{position:fixed;left:0;right:0;background:#fff;z-index:2;box-shadow:0 0 6px #0002}
+header{top:0;height:52px;text-align:center;font:900 26px/52px serif;color:#1fa8f0}
+header b{background:#fff000;color:#000;border-radius:20px;font:bold 12px sans-serif;padding:4px 7px}
+nav{bottom:0;height:60px;display:flex}nav button{flex:1;border:0;background:none;color:#888;font-size:12px}nav .on{color:#000;font-weight:bold}
+img{max-width:100%;height:auto}iframe{max-width:100%}
+.lead img,.card img{width:100%;aspect-ratio:4/3;object-fit:cover}.lead h2,.pad{padding:0 14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px}.card h4{margin:6px 0}
+.tag{background:#fff000;font-weight:bold;padding:8px 14px;margin:0}
+.feed{height:calc(100vh - 112px);overflow:auto;scroll-snap-type:y mandatory}
+.slide{height:100%;scroll-snap-align:start;position:relative;background:#0b2344 center/cover}
+.slide div{position:absolute;bottom:0;padding:60px 16px 16px;color:#fff;background:linear-gradient(#0000,#000d)}
+button.a{border:0;border-radius:20px;background:#111;color:#fff;padding:9px 18px;margin:4px}
+input{width:calc(100% - 28px);margin:12px 14px;padding:12px;font-size:16px}
+.puz{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:12px}.puz i{aspect-ratio:1;background-size:300% 300%}.puz .on{opacity:.5}
+</style>
+<header>Pop World <b>APP</b></header><main id=m></main><nav id=n></nav>
+<script>
+const P={},$=s=>document.querySelector(s);let tab='Home',open=false,y=0;
+async function get(q=''){const r=await fetch('/wp-json/wp/v2/posts?_embed&per_page=20'+q);if(!r.ok)throw 0;
+ return (await r.json()).map(p=>P[p.id]={id:p.id,t:p.title.rendered,c:p.content.rendered,u:p.link,i:p._embedded?.['wp:featuredmedia']?.[0]?.source_url||''})}
+const saved=()=>JSON.parse(localStorage.s||'{}');
+const card=p=>`<div class=card onclick="read(${p.id})"><img src="${p.i}"><h4>${p.t}</h4></div>`;
+const grid=a=>`<div class=grid>${a.map(card).join('')}</div>`;
+async function go(t){tab=t;open=false;scrollTo(0,0);const m=$('#m');m.innerHTML='<p class=pad>Loading…</p>';
+ $('#n').innerHTML=['Home','Feed','Games','Explore','Saved'].map(x=>`<button class="${x==t?'on':''}" onclick="go('${x}')">${x}</button>`).join('');
+ try{
+  if(t=='Saved'){const a=Object.values(saved());a.forEach(p=>P[p.id]=p);m.innerHTML=a.length?grid(a):'<p class=pad>No saved stories yet.</p>';return}
+  if(t=='Explore'){m.innerHTML='<input type=search placeholder="Search stories" onchange="find(this.value)"><div id=r></div>';return}
+  const a=await get();if(tab!=t||open)return;
+  if(!a.length)m.innerHTML='<p class=pad>No stories yet.</p>';
+  else if(t=='Home')m.innerHTML=`<div class=lead onclick="read(${a[0].id})"><img src="${a[0].i}"><h2>${a[0].t}</h2></div>${grid(a.slice(1,7))}<p class=tag>Don’t Miss</p>${grid(a.slice(7))}`;
+  else if(t=='Feed')m.innerHTML=`<div class=feed>${a.map(p=>`<section class=slide style="background-image:url('${p.i}')"><div><h2>${p.t}</h2><button class=a onclick="read(${p.id})">Read</button><button class=a onclick="save(${p.id},this)">♥</button><button class=a onclick="send(${p.id})">Share</button></div></section>`).join('')}</div>`;
+  else puzzle(a.filter(p=>p.i));
+ }catch(e){if(tab==t)m.innerHTML=`<p class=pad>Couldn’t load stories. <button class=a onclick="go('${t}')">Retry</button></p>`}}
+async function find(q){const r=$('#r');r.textContent='Searching…';try{const a=await get('&search='+encodeURIComponent(q));r.innerHTML=a.length?grid(a):'<p class=pad>Nothing found.</p>'}catch(e){r.textContent='Search failed. Try again.'}}
+function read(id){const p=P[id];y=scrollY;open=true;const v=document.createElement('article');v.id='v';
+ v.style.cssText='position:fixed;inset:52px 0 60px;overflow:auto;background:#fff;padding:0 14px';
+ v.innerHTML=`<p><button class=a onclick="back()">‹ Back</button><button class=a onclick="save(${id},this)">♥ Save</button><button class=a onclick="send(${id})">Share</button></p><h1>${p.t}</h1><img src="${p.i}">${p.c}`;$('#m').append(v)}
+function back(){if(open){$('#v').remove();open=false;return true}if(tab!='Home'){go('Home');return true}return false}
+function save(id,b){const s=saved();s[id]?delete s[id]:s[id]=P[id];localStorage.s=JSON.stringify(s);b.textContent=s[id]?'♥ Saved':'♥ Save'}
+function send(id){const d=document.createElement('div');d.innerHTML=P[id].t;App.share(d.textContent+' '+P[id].u)}
+function puzzle(a){if(!a.length){$('#m').innerHTML='<p class=pad>No pictures yet.</p>';return}
+ const p=a[Math.random()*a.length|0],o=[...Array(9).keys()].sort(()=>Math.random()-.5);let s=-1,n=0;
+ const draw=()=>{const won=o.every((v,i)=>v==i);$('#m').innerHTML=`<p class=tag>Pieces: tap two tiles to swap</p><div class=puz>${o.map((v,i)=>`<i data-i=${i} class="${i==s?'on':''}" style="background-image:url('${p.i}');background-position:${v%3*50}% ${(v/3|0)*50}%"></i>`).join('')}</div><p class=pad>${won?'Solved in '+n+' swaps!':'Swaps: '+n}<br><button class=a onclick="go('Games')">New puzzle</button></p>`;
+  document.querySelectorAll('.puz i').forEach(e=>e.onclick=()=>{if(won)return;const i=+e.dataset.i;if(s<0)s=i;else{if(s!=i){[o[s],o[i]]=[o[i],o[s]];n++}s=-1}draw()})};draw()}
+go('Home');
+</script>
